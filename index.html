@@ -7,13 +7,13 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
-    <!-- Crypto Library for Hashing -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
     <style>
         body { background-color: #0b0f19; color: #e2e8f0; font-family: 'Inter', sans-serif; }
         .glass-box { background: rgba(17, 24, 39, 0.8); border: 1px solid rgba(74, 222, 128, 0.2); backdrop-filter: blur(12px); }
-        .tufan-input { background: #1f2937; border: 1px solid #374151; transition: 0.3s; }
+        .tufan-input { background: #1f2937; border: 1px solid #374151; transition: 0.3s; color: white; }
         .tufan-input:focus { border-color: #4ade80; box-shadow: 0 0 10px rgba(74, 222, 128, 0.2); outline: none; }
+        .hidden { display: none; }
     </style>
 </head>
 <body class="p-4">
@@ -22,10 +22,10 @@
     <div id="login-section" class="max-w-md mx-auto mt-32 p-8 glass-box rounded-3xl shadow-2xl text-center">
         <div class="mb-6">
             <h1 class="text-4xl font-black text-green-500 tracking-tighter">TUFAN</h1>
-            <p class="text-xs text-slate-500 font-mono">SECURE AUTHENTICATION SYSTEM</p>
+            <p class="text-xs text-slate-500 font-mono text-uppercase">Secure Admin Gateway</p>
         </div>
         <input type="password" id="admin-pass" placeholder="Enter Admin Secret Key" class="w-full tufan-input p-4 rounded-xl mb-4 text-center">
-        <button onclick="secureLogin()" class="w-full bg-green-500 hover:bg-green-600 p-4 rounded-xl font-bold text-black transition-all transform active:scale-95">UNLOACK DASHBOARD</button>
+        <button onclick="handleLogin()" class="w-full bg-green-500 hover:bg-green-600 p-4 rounded-xl font-bold text-black transition-all transform active:scale-95">UNLOCK DASHBOARD</button>
         <p id="error-log" class="text-red-500 mt-4 text-sm font-semibold"></p>
     </div>
 
@@ -35,7 +35,7 @@
             <div>
                 <h1 class="text-3xl font-black text-green-500">TUFAN <span class="text-white font-light text-lg italic">DASHBOARD</span></h1>
             </div>
-            <button onclick="location.reload()" class="bg-slate-800 hover:bg-red-900 px-6 py-2 rounded-lg text-sm transition-all border border-slate-700">LOCK SYSTEM</button>
+            <button onclick="handleLogout()" class="bg-red-600 hover:bg-red-700 px-6 py-2 rounded-lg text-sm font-bold transition-all">LOGOUT</button>
         </div>
 
         <div class="grid lg:grid-cols-3 gap-8">
@@ -51,7 +51,6 @@
                         <option value="15">Trial (15 Days)</option>
                         <option value="30">Monthly (30 Days)</option>
                         <option value="90">Premium (3 Months)</option>
-                        <option value="180">Business (6 Months)</option>
                         <option value="365">Yearly (12 Months)</option>
                     </select>
                     <button onclick="addUser()" class="w-full bg-green-500 text-black py-3 rounded-lg font-black hover:shadow-[0_0_20px_rgba(74,222,128,0.4)]">ACTIVATE KEY</button>
@@ -63,16 +62,16 @@
                 <h2 class="text-slate-400 font-bold mb-4 uppercase text-sm tracking-widest">Active Subscribers</h2>
                 <div class="overflow-x-auto">
                     <table class="w-full text-left">
-                        <thead class="bg-slate-900">
+                        <thead class="bg-slate-900 text-slate-500">
                             <tr>
-                                <th class="p-4 text-xs font-bold text-slate-500">NAME</th>
-                                <th class="p-4 text-xs font-bold text-slate-500">SECRET KEY</th>
-                                <th class="p-4 text-xs font-bold text-slate-500">EXPIRY DATE</th>
-                                <th class="p-4 text-xs font-bold text-slate-500">ACTION</th>
+                                <th class="p-4 text-xs font-bold">NAME</th>
+                                <th class="p-4 text-xs font-bold">SECRET KEY</th>
+                                <th class="p-4 text-xs font-bold">EXPIRY</th>
+                                <th class="p-4 text-xs font-bold text-right">ACTION</th>
                             </tr>
                         </thead>
                         <tbody id="user-table" class="divide-y divide-slate-800">
-                            <!-- Dynamic Data -->
+                            <!-- Dynamic Data Load -->
                         </tbody>
                     </table>
                 </div>
@@ -81,39 +80,59 @@
     </div>
 
     <script>
-        // --- FIREBASE CONFIG ---
+        // 1. --- ENCRYPTED CONFIG ---
+        // Aapka URL ko Base64 mein encode kiya gaya hai taaki code dekhne par seedha URL na dikhe
+        const _0x4f2a = "aHR0cHM6Ly9kcmVhbS1lYXJuMi1kZWZhdWx0LXJ0ZGIuZmlyZWJhc2Vpby5jb20v"; // Base64 for your DB URL
+        
         const firebaseConfig = {
-            databaseURL: "https://dream-earn2-default-rtdb.firebaseio.com/"
+            databaseURL: atob(_0x4f2a)
         };
+        
         firebase.initializeApp(firebaseConfig);
         const db = firebase.database();
 
-        // --- PASSWORD HASHING (Super Secure) ---
-        // Asli password 'TUFAN-PASS-2025' ka SHA-256 hash niche diya gaya hai
-        // Inspect element mein sirf ye hash dikhega, asli password nahi.
+        // 2. --- SECURITY HASH ---
+        // Password: TUFAN-PASS-2025
         const SECURE_HASH = "c6c5d01062a45108f6623558dafed2577fb0d96a610c20f122a301aeb2197e80";
 
-        function secureLogin() {
+        // 3. --- SESSION CHECK (On Load) ---
+        window.onload = function() {
+            if (sessionStorage.getItem("isLoggedIn") === "true") {
+                showDashboard();
+            }
+        };
+
+        // 4. --- LOGIN LOGIC ---
+        function handleLogin() {
             const inputPass = document.getElementById('admin-pass').value;
-            // Input password ko hash mein badalna
             const hashedInput = CryptoJS.SHA256(inputPass).toString();
 
             if (hashedInput === SECURE_HASH) {
-                document.getElementById('login-section').style.display = 'none';
-                document.getElementById('dashboard-section').classList.remove('hidden');
-                loadUsers();
+                sessionStorage.setItem("isLoggedIn", "true");
+                showDashboard();
             } else {
-                document.getElementById('error-log').innerText = "SYSTEM ERROR: Invalid Administrative Key!";
+                document.getElementById('error-log').innerText = "❌ ACCESS DENIED: Invalid Key!";
             }
         }
 
-        // --- MANAGE DATA ---
+        function showDashboard() {
+            document.getElementById('login-section').classList.add('hidden');
+            document.getElementById('dashboard-section').classList.remove('hidden');
+            loadUsers();
+        }
+
+        function handleLogout() {
+            sessionStorage.removeItem("isLoggedIn");
+            location.reload();
+        }
+
+        // 5. --- DATABASE OPERATIONS ---
         function addUser() {
             const name = document.getElementById('user-name').value;
             const key = document.getElementById('user-key').value;
             const days = parseInt(document.getElementById('user-plan').value);
 
-            if(!name || !key) return alert("All fields are mandatory!");
+            if(!name || !key) return alert("Fill all fields!");
 
             const expDate = new Date();
             expDate.setDate(expDate.getDate() + days);
@@ -121,12 +140,12 @@
 
             db.ref('users/' + key).set({
                 name: name,
-                start_date: new Date().toISOString().split('T')[0],
                 expiry_date: expiryStr,
                 status: "active"
             }).then(() => {
-                alert("ACCESS GRANTED!");
-                loadUsers();
+                alert("SUCCESS: User Activated!");
+                document.getElementById('user-name').value = '';
+                document.getElementById('user-key').value = '';
             });
         }
 
@@ -135,15 +154,19 @@
                 const table = document.getElementById('user-table');
                 table.innerHTML = "";
                 const data = snap.val();
+                if(!data) return;
+
                 for (let k in data) {
                     const u = data[k];
                     const isExp = new Date() > new Date(u.expiry_date);
                     table.innerHTML += `
                         <tr class="hover:bg-slate-900/50 transition-all">
-                            <td class="p-4 font-semibold">${u.name}</td>
+                            <td class="p-4 font-semibold text-white">${u.name}</td>
                             <td class="p-4 text-green-400 font-mono text-xs">${k}</td>
                             <td class="p-4 ${isExp ? 'text-red-500 font-bold' : 'text-slate-400'} text-sm">${u.expiry_date}</td>
-                            <td class="p-4"><button onclick="removeUser('${k}')" class="text-red-500 hover:text-white transition-colors">Terminate</button></td>
+                            <td class="p-4 text-right">
+                                <button onclick="removeUser('${k}')" class="bg-red-500/10 hover:bg-red-500 text-red-500 hover:text-white px-3 py-1 rounded-md text-xs transition-all">Delete</button>
+                            </td>
                         </tr>
                     `;
                 }
@@ -151,7 +174,7 @@
         }
 
         function removeUser(k) {
-            if(confirm("Terminate this subscriber access?")) {
+            if(confirm("Confirm deletion?")) {
                 db.ref('users/' + k).remove();
             }
         }
